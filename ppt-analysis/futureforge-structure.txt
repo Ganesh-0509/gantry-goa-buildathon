@@ -1,0 +1,150 @@
+<!-- Slide number: 1 -->
+SMART INDIA HACKATHON 2026
+
+Problem Statement ID – 26123
+
+Problem Statement Title- Edge-AI Based Distributed Fleet Coordination for Autonomous Mobile Robots (AMRs) in Smart Warehouses
+Theme- Smart Automation
+PS Category- Software
+Team ID- 159280
+Team Name - FutureForge_1
+
+1
+
+<!-- Slide number: 2 -->
+
+Operational Dashboard & Re-path Planning (Gazebo)
+PROTOTYPE
+PROBLEM
+
+High Latency
+
+Wi-Fi Dead Zones
+Single Point Failure
+smart warehouse
+Growing AMR Fleet
+Centralized Server
+Limitations
+Stop-and-Wait Delays
+In a smart warehouse, multiple AMRs(Autonomous Mobile Robots) operate
+together, but blocked and shared paths can create task delays, collisions,and deadlocks, thus requiring an optimized decentralized approach.
+
+Live warehouse simulation demonstrating decentralized AMR coordination, dynamic conflict resolution, collision avoidance, and real-time path planning across the fleet and hardware integerated.
+
+SOLUTION
+AisleZero is a decentralized, Edge-AI framework for multi-robot coordination in dynamic warehouses.
+
+Robots talk peer-to-peer over Zenoh(p2p communication framework)  no broker, no central server, no single point of failure.
+
+Tasks are assigned near-optimally via a distributed auction algorithm; urgent/runtime tasks via CNP. Both are pure bidding  no dispatcher.
+
+Conflicts resolve via a local priority score (urgency, ETA, congestion, battery), backed by space-time reservations achieving zero collision rate.
+
+D* Lite reroutes around blockages; CNP reassigns tasks on robot failure.
+
+Robot failures and network partitions degrade the fleet gracefully, they never stop.
+
+A lightweight dashboard shows live positions, battery, tasks, and performance  a passive observer, not a control path.
+
+?
+
+Validated through 3D simulation and physical AMR hardware testing across 8 coordination scenarios.
+Our Working Prototype:click here
+
+UNIQUENESS
+
+Temporary micro-coalitions Robots sharing a conflict zone form a temporary team to resolve conflicts.
+
+Failure-resilient task ownership If a robot fails or disconnects, its task lease expires and another robot can automatically take over.
+
+Epoch + hash verification Prevents conflicting decentralized task assignments.
+
+Hardware-validated prototype
+Integrated with physical AMR hardware and tested in real-world operation beyond simulation.
+
+2
+Software Demo:   https://drive.google.com/file/d/14zondoYev_ZAW6abnDi_cH0P21WEfWtV/view?usp=drivesdk
+
+### Notes:
+2
+
+<!-- Slide number: 3 -->
+TECHNICAL APPROACH
+
+01
+
+02
+ONBOARD EDGE COMPUTING
+
+ TASK ALLOCATED
+04
+PATH PLANNING
+P2P FLEET NETWORK
+03
+
+C
+G
+Map
+A* Algorithm
+
+Task Payload:
+ROS2:
+
+Sensor Input:
+
+Warehouse Management System (WMS)
+
+Task ID: T-1023
+Pickup: Aisle A3
+Drop:Packing Station
+Priority: High
+
+Receives task
+
+Processes sensor data
+
+SHARED STATE:
+
+Ultrasonic
+
+Computes an optimal cost route to the goal.
+
+Goal
+
+AMR is provided with
+Current Position + Goal
++ Warehouse Map
+
+Position
+
+Cameras
+
+Path / Intent
+
+LiDAR
+
+Optimal Path
+
+Task Status
+
+Quad-core
+
+Make local decision
+
+.
+.
+
+AMR-1
+
+IMU
+
+Jetson Processing
+
+NAV2
+Battery / Health
+
+>
+Mission
+
+Conflict Alerts
+
