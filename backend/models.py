@@ -37,7 +37,7 @@ class ExecutionTrace(BaseModel):
     repair_success: Optional[bool] = None
 
     # Final verdict
-    final_verdict: str  # VERIFIED, FAILED, REPAIRED_VERIFIED
+    final_verdict: str  # VERIFIED, FAILED, REPAIRED_VERIFIED, UNVERIFIED
     total_latency_ms: Optional[int] = None
     total_cost_usd: Optional[float] = None
 

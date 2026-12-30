@@ -180,7 +180,17 @@ class RepairOrchestrator:
                 trace.adversarial_cost_usd or 0.0
             ) + (layer2_result.cost_usd or 0.0)
 
-            if layer2_result.verdict == "PASS" or layer2_result.verdict == "SKIP":
+            # Check Layer 2 result - only explicit PASS allows approval
+            if layer2_result.verdict == "SKIP":
+                # Required audit could not complete - cannot approve
+                trace.repair_success = False
+                trace.final_verdict = "UNVERIFIED"
+                trace.adversarial_reason = "Required semantic audit could not complete after repair (API unavailable or error)"
+                trace.total_latency_ms = int((time.time() - execution_start) * 1000)
+                trace.total_cost_usd = trace.adversarial_cost_usd or 0.0
+                return trace
+
+            if layer2_result.verdict == "PASS":
                 # Repair successful!
                 trace.repair_success = True
                 trace.final_verdict = "REPAIRED_VERIFIED"
