@@ -322,6 +322,285 @@ def test_retry_verdict_handling(retry_verdict, expected_verdict, expected_repair
     assert trace.repair_success == expected_repair_success
 
 
+def test_unknown_verdict_on_first_attempt_returns_unverified():
+    """Test P0.1: Unknown/malformed verdict on first attempt must return UNVERIFIED."""
+    from worker import WorkerOutput
+    from verifiers.deterministic import VerificationResult
+    from verifiers.adversarial import AuditResult
+
+    class MockWorker:
+        def execute(self, task):
+            return WorkerOutput(
+                claim={"test": "data"},
+                raw_output={"result": "output"},
+                latency_ms=0
+            )
+
+    class MockDeterministicVerifier:
+        def verify(self, worker_output):
+            return VerificationResult(passed=True, failures=[], latency_ms=0)
+
+    class MockAdversarialAuditor:
+        def audit(self, worker_output):
+            # Return unknown verdict
+            return AuditResult(
+                verdict="UNKNOWN",
+                reason="Unknown state",
+                confidence=0.0,
+                latency_ms=100
+            )
+
+    orchestrator = RepairOrchestrator(
+        worker=MockWorker(),
+        deterministic=MockDeterministicVerifier(),
+        adversarial=MockAdversarialAuditor()
+    )
+
+    trace = orchestrator.execute_verified({"task": "test"})
+
+    assert trace.adversarial_verdict == "UNKNOWN"
+    assert trace.final_verdict == "UNVERIFIED"
+    assert "Unknown audit verdict" in trace.adversarial_reason
+    assert trace.repair_triggered is False
+
+
+def test_unknown_verdict_on_retry_returns_unverified():
+    """Test P0.1: Unknown verdict after repair must return UNVERIFIED, not FAILED."""
+    from worker import WorkerOutput
+    from verifiers.deterministic import VerificationResult
+    from verifiers.adversarial import AuditResult
+
+    class RepairableWorker:
+        def __init__(self):
+            self.call_count = 0
+
+        def execute(self, task):
+            return WorkerOutput(
+                claim={"count": 10},
+                raw_output={"items": ["a"]},
+                latency_ms=0
+            )
+
+        def execute_with_feedback(self, task, feedback):
+            return WorkerOutput(
+                claim={"count": 1},
+                raw_output={"items": ["a"]},
+                latency_ms=0
+            )
+
+    class MockDeterministicVerifier:
+        def __init__(self):
+            self.call_count = 0
+
+        def verify(self, worker_output):
+            self.call_count += 1
+            if self.call_count == 1:
+                return VerificationResult(
+                    passed=False,
+                    failures=[{"check": "count_mismatch", "expected": 10, "actual": 1}],
+                    latency_ms=0
+                )
+            return VerificationResult(passed=True, failures=[], latency_ms=0)
+
+    class MockAdversarialAuditor:
+        def audit(self, worker_output):
+            # Return malformed verdict after repair
+            return AuditResult(
+                verdict="ERROR",
+                reason="Malformed response",
+                confidence=0.0,
+                latency_ms=100
+            )
+
+    orchestrator = RepairOrchestrator(
+        worker=RepairableWorker(),
+        deterministic=MockDeterministicVerifier(),
+        adversarial=MockAdversarialAuditor()
+    )
+
+    trace = orchestrator.execute_verified({"task": "test"})
+
+    assert trace.repair_triggered is True
+    assert trace.adversarial_verdict == "ERROR"
+    assert trace.final_verdict == "UNVERIFIED"
+    assert "Unknown audit verdict" in trace.adversarial_reason
+    assert trace.repair_success is False
+
+
+def test_malformed_verdict_cannot_produce_approval():
+    """Test that various malformed verdicts all return UNVERIFIED."""
+    from worker import WorkerOutput
+    from verifiers.deterministic import VerificationResult
+    from verifiers.adversarial import AuditResult
+
+    malformed_verdicts = ["", "YES", "NO", "APPROVED", "pass", "Pass", None, "PENDING"]
+
+    for malformed in malformed_verdicts:
+        class MockWorker:
+            def execute(self, task):
+                return WorkerOutput(
+                    claim={"test": "data"},
+                    raw_output={"result": "output"},
+                    latency_ms=0
+                )
+
+        class MockDeterministicVerifier:
+            def verify(self, worker_output):
+                return VerificationResult(passed=True, failures=[], latency_ms=0)
+
+        class MockAdversarialAuditor:
+            def audit(self, worker_output):
+                return AuditResult(
+                    verdict=malformed,
+                    reason=f"Malformed: {malformed}",
+                    confidence=0.0,
+                    latency_ms=100
+                )
+
+        orchestrator = RepairOrchestrator(
+            worker=MockWorker(),
+            deterministic=MockDeterministicVerifier(),
+            adversarial=MockAdversarialAuditor()
+        )
+
+        trace = orchestrator.execute_verified({"task": "test"})
+
+        assert trace.final_verdict == "UNVERIFIED", \
+            f"Malformed verdict '{malformed}' produced {trace.final_verdict}, expected UNVERIFIED"
+        assert trace.final_verdict != "VERIFIED", \
+            f"Malformed verdict '{malformed}' was incorrectly approved"
+
+
+def test_only_explicit_pass_permits_verification():
+    """Test that only exact string 'PASS' allows approval, not similar values."""
+    from worker import WorkerOutput
+    from verifiers.deterministic import VerificationResult
+    from verifiers.adversarial import AuditResult
+
+    class MockWorker:
+        def execute(self, task):
+            return WorkerOutput(
+                claim={"test": "data"},
+                raw_output={"result": "output"},
+                latency_ms=0
+            )
+
+    class MockDeterministicVerifier:
+        def verify(self, worker_output):
+            return VerificationResult(passed=True, failures=[], latency_ms=0)
+
+    # Test exact PASS
+    class PassAuditor:
+        def audit(self, worker_output):
+            return AuditResult(verdict="PASS", reason="All good", confidence=0.9, latency_ms=100)
+
+    orchestrator = RepairOrchestrator(
+        worker=MockWorker(),
+        deterministic=MockDeterministicVerifier(),
+        adversarial=PassAuditor()
+    )
+
+    trace = orchestrator.execute_verified({"task": "test"})
+    assert trace.final_verdict == "VERIFIED", "Exact 'PASS' should produce VERIFIED"
+
+    # Test similar values that should NOT approve
+    non_pass_values = ["PASSED", "PASSING", "pass", "Pass"]
+    for value in non_pass_values:
+        class NonPassAuditor:
+            def __init__(self, verdict):
+                self.verdict = verdict
+
+            def audit(self, worker_output):
+                return AuditResult(
+                    verdict=self.verdict,
+                    reason=f"Similar to pass: {self.verdict}",
+                    confidence=0.9,
+                    latency_ms=100
+                )
+
+        orchestrator = RepairOrchestrator(
+            worker=MockWorker(),
+            deterministic=MockDeterministicVerifier(),
+            adversarial=NonPassAuditor(value)
+        )
+
+        trace = orchestrator.execute_verified({"task": "test"})
+        assert trace.final_verdict == "UNVERIFIED", \
+            f"'{value}' should return UNVERIFIED, got {trace.final_verdict}"
+
+
+def test_original_outputs_preserved_during_repair():
+    """Test P0.2: Original worker outputs must be preserved independently during repair."""
+    from worker import WorkerOutput
+    from verifiers.deterministic import VerificationResult
+    from verifiers.adversarial import AuditResult
+
+    class RepairableWorker:
+        def execute(self, task):
+            return WorkerOutput(
+                claim={"count": 10, "version": "original"},
+                raw_output={"items": ["a"], "metadata": "original_data"},
+                latency_ms=0
+            )
+
+        def execute_with_feedback(self, task, feedback):
+            return WorkerOutput(
+                claim={"count": 1, "version": "repaired"},
+                raw_output={"items": ["a"], "metadata": "repaired_data"},
+                latency_ms=0
+            )
+
+    class MockDeterministicVerifier:
+        def __init__(self):
+            self.call_count = 0
+
+        def verify(self, worker_output):
+            self.call_count += 1
+            if self.call_count == 1:
+                return VerificationResult(
+                    passed=False,
+                    failures=[{"check": "count_mismatch", "expected": 10, "actual": 1}],
+                    latency_ms=0
+                )
+            return VerificationResult(passed=True, failures=[], latency_ms=0)
+
+    class MockAdversarialAuditor:
+        def audit(self, worker_output):
+            return AuditResult(verdict="PASS", reason="All good", confidence=0.9, latency_ms=100)
+
+    orchestrator = RepairOrchestrator(
+        worker=RepairableWorker(),
+        deterministic=MockDeterministicVerifier(),
+        adversarial=MockAdversarialAuditor()
+    )
+
+    trace = orchestrator.execute_verified({"task": "test"})
+
+    # Verify repair happened successfully
+    assert trace.repair_triggered is True
+    assert trace.final_verdict == "REPAIRED_VERIFIED"
+
+    # Verify original outputs are preserved
+    assert trace.original_worker_claim is not None, "Original claim should be preserved"
+    assert trace.original_raw_tool_output is not None, "Original raw output should be preserved"
+    assert trace.original_worker_claim["version"] == "original", \
+        "Original claim should contain original data"
+    assert trace.original_raw_tool_output["metadata"] == "original_data", \
+        "Original raw output should contain original data"
+
+    # Verify current outputs reflect repaired version
+    assert trace.worker_claim["version"] == "repaired", \
+        "Current claim should contain repaired data"
+    assert trace.raw_tool_output["metadata"] == "repaired_data", \
+        "Current raw output should contain repaired data"
+
+    # Both should be independently available
+    assert trace.original_worker_claim != trace.worker_claim, \
+        "Original and repaired claims should be different objects"
+    assert trace.original_raw_tool_output != trace.raw_tool_output, \
+        "Original and repaired outputs should be different objects"
+
+
 def test_no_extra_retries_beyond_max():
     """Ensure repair attempts are clamped to exactly 1, even with persistent failures."""
     from worker import WorkerOutput

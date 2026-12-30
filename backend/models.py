@@ -35,6 +35,8 @@ class ExecutionTrace(BaseModel):
     repair_feedback: Optional[str] = None
     repair_attempt_count: int = 0
     repair_success: Optional[bool] = None
+    original_worker_claim: Optional[dict[str, Any]] = None  # Preserved before repair
+    original_raw_tool_output: Optional[dict[str, Any]] = None  # Preserved before repair
 
     # Final verdict
     final_verdict: str  # VERIFIED, FAILED, REPAIRED_VERIFIED, UNVERIFIED

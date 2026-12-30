@@ -5,14 +5,16 @@ function getStatusClass(verdict: string): string {
   if (verdict === 'VERIFIED') return 'status-verified'
   if (verdict === 'REPAIRED_VERIFIED') return 'status-repaired'
   if (verdict === 'FAILED') return 'status-failed'
-  return ''
+  if (verdict === 'UNVERIFIED') return 'status-unverified'
+  return 'status-unknown'
 }
 
 function formatVerdict(verdict: string): string {
   if (verdict === 'REPAIRED_VERIFIED') return 'REPAIRED ✓'
   if (verdict === 'VERIFIED') return 'VERIFIED ✓'
   if (verdict === 'FAILED') return 'FAILED ✗'
-  return verdict
+  if (verdict === 'UNVERIFIED') return 'UNVERIFIED ⚠'
+  return verdict  // Unknown verdicts display as-is
 }
 
 export function ExecutionList() {

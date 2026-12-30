@@ -11,6 +11,7 @@
   --color-fail: #ff4444;
   --color-repair: #ffaa00;
   --color-verified: #0088ff;
+  --color-unverified: #ffcc00;
 
   /* Text colors */
   --color-text-primary: #ffffff;
@@ -118,6 +119,18 @@ tbody tr:last-child td {
   background: rgba(255, 170, 0, 0.1);
   color: var(--color-repair);
   border: 1px solid var(--color-repair);
+}
+
+.status-unverified {
+  background: rgba(255, 204, 0, 0.1);
+  color: var(--color-unverified);
+  border: 1px solid var(--color-unverified);
+}
+
+.status-unknown {
+  background: rgba(100, 116, 139, 0.1);
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-text-muted);
 }
 
 /* React Flow Graph Container */

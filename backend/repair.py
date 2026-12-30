@@ -107,8 +107,16 @@ class RepairOrchestrator:
             trace.total_cost_usd = layer2_result.cost_usd or 0.0
             return trace
 
-        # Both layers passed
-        trace.final_verdict = "VERIFIED"
+        # Only explicit PASS allows approval
+        if layer2_result.verdict == "PASS":
+            trace.final_verdict = "VERIFIED"
+            trace.total_latency_ms = int((time.time() - execution_start) * 1000)
+            trace.total_cost_usd = layer2_result.cost_usd or 0.0
+            return trace
+
+        # Unknown/malformed verdict - cannot approve
+        trace.final_verdict = "UNVERIFIED"
+        trace.adversarial_reason = f"Unknown audit verdict '{layer2_result.verdict}' - cannot approve"
         trace.total_latency_ms = int((time.time() - execution_start) * 1000)
         trace.total_cost_usd = layer2_result.cost_usd or 0.0
         return trace
@@ -155,6 +163,11 @@ class RepairOrchestrator:
             # Execute with feedback
             repaired_output = self.worker.execute_with_feedback(task_input, feedback)
 
+            # Preserve original outputs before overwriting (audit trail requirement)
+            if attempt == 0:  # Only save original on first repair attempt
+                trace.original_worker_claim = trace.worker_claim
+                trace.original_raw_tool_output = trace.raw_tool_output
+
             # Update trace with repaired worker output
             trace.worker_claim = repaired_output.claim
             trace.raw_tool_output = repaired_output.raw_output
@@ -198,7 +211,17 @@ class RepairOrchestrator:
                 trace.total_cost_usd = trace.adversarial_cost_usd or 0.0
                 return trace
 
-            # Layer 2 still failing, continue loop
+            if layer2_result.verdict == "FAIL":
+                # Layer 2 still failing, continue loop for another repair attempt
+                continue
+
+            # Unknown/malformed verdict after repair - cannot approve
+            trace.repair_success = False
+            trace.final_verdict = "UNVERIFIED"
+            trace.adversarial_reason = f"Unknown audit verdict '{layer2_result.verdict}' after repair - cannot approve"
+            trace.total_latency_ms = int((time.time() - execution_start) * 1000)
+            trace.total_cost_usd = trace.adversarial_cost_usd or 0.0
+            return trace
 
         # Max attempts reached, repair failed
         trace.repair_success = False

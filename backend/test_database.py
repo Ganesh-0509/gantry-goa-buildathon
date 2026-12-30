@@ -22,6 +22,28 @@ def test_create_execution_trace():
     assert result["final_verdict"] == "VERIFIED"
 
 
+def test_unverified_verdict_storage():
+    """Test that UNVERIFIED verdicts are properly stored and retrieved."""
+    db = Database(":memory:")
+    db.create_tables()
+
+    # Store UNVERIFIED verdict
+    trace_id = db.log_execution(ExecutionTrace(
+        task_type="api_validation",
+        task_input={"endpoint": "/test"},
+        worker_claim={"status": "valid"},
+        adversarial_verdict="SKIP",
+        adversarial_reason="API unavailable",
+        final_verdict="UNVERIFIED"
+    ))
+
+    assert trace_id is not None
+    result = db.get_execution(trace_id)
+    assert result["final_verdict"] == "UNVERIFIED"
+    assert result["adversarial_verdict"] == "SKIP"
+    assert "unavailable" in result["adversarial_reason"].lower()
+
+
 def test_database_write_failure_graceful():
     """Review Focus #4: Database write failure should not crash."""
     # Create a read-only database file
