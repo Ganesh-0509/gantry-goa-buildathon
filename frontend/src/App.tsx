@@ -8,9 +8,9 @@ export default function App() {
   return (
     <div className="dashboard-layout">
       <header style={{ marginBottom: '3rem' }}>
-        <h1>⚡ AgentGuard</h1>
+        <h1>⚡ Gantry</h1>
         <p style={{ color: 'var(--color-text-secondary)', fontSize: '1.1rem' }}>
-          Production-Grade AI Agent Verification
+          AI Agent Verification Middleware
         </p>
       </header>
 

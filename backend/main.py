@@ -1,4 +1,4 @@
-"""FastAPI backend for AgentGuard verification system."""
+"""FastAPI backend for Gantry verification middleware."""
 import os
 from typing import Optional
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
@@ -17,8 +17,8 @@ load_dotenv()
 
 # Initialize FastAPI app
 app = FastAPI(
-    title="AgentGuard API",
-    description="Production-grade AI agent verification system",
+    title="Gantry API",
+    description="AI Agent Verification Middleware",
     version="1.0.0"
 )
 
