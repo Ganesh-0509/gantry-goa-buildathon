@@ -170,13 +170,21 @@ Be ruthless. If you find ANY semantic issue, verdict = FAIL.
         )
 
     def _parse_response(self, response_text: str) -> dict:
-        """Parse JSON response from Claude.
+        """Parse and validate JSON response from Claude.
 
         Args:
             response_text: Raw response text from Claude
 
         Returns:
             Dict with verdict, reason, confidence
+
+        Strict validation rules:
+        - verdict: Must be exactly "PASS" or "FAIL" (case-insensitive)
+        - reason: Must be non-empty string
+        - confidence: Must be finite float in range [0.0, 1.0]
+
+        Invalid/incomplete responses return SKIP (not FAIL) to avoid
+        triggering unnecessary repair attempts for parser failures.
         """
         try:
             # Try to extract JSON from response
@@ -192,27 +200,95 @@ Be ruthless. If you find ANY semantic issue, verdict = FAIL.
             else:
                 json_text = response_text.strip()
 
+            # Parse JSON
             data = json.loads(json_text)
 
-            # Extract required fields
-            verdict = data.get("verdict", "FAIL").upper()
-            reason = data.get("reason", "Failed to parse audit result")
-            confidence = float(data.get("confidence", 0.5))
+            # Validate required fields exist
+            if "verdict" not in data:
+                return {
+                    "verdict": "SKIP",
+                    "reason": "Audit response missing required 'verdict' field",
+                    "confidence": 0.0
+                }
 
-            # Normalize verdict
+            if "reason" not in data:
+                return {
+                    "verdict": "SKIP",
+                    "reason": "Audit response missing required 'reason' field",
+                    "confidence": 0.0
+                }
+
+            if "confidence" not in data:
+                return {
+                    "verdict": "SKIP",
+                    "reason": "Audit response missing required 'confidence' field",
+                    "confidence": 0.0
+                }
+
+            # Validate verdict
+            verdict = str(data["verdict"]).strip().upper()
             if verdict not in ["PASS", "FAIL"]:
-                verdict = "FAIL"
+                return {
+                    "verdict": "SKIP",
+                    "reason": f"Audit response has unknown verdict '{data['verdict']}' (expected PASS or FAIL)",
+                    "confidence": 0.0
+                }
 
+            # Validate reason
+            reason = str(data["reason"]).strip()
+            if not reason:
+                return {
+                    "verdict": "SKIP",
+                    "reason": "Audit response has empty reason field",
+                    "confidence": 0.0
+                }
+
+            # Validate confidence
+            try:
+                confidence = float(data["confidence"])
+
+                # Check for non-finite values (NaN, Infinity)
+                if not (0.0 <= confidence <= 1.0):
+                    return {
+                        "verdict": "SKIP",
+                        "reason": f"Audit confidence {confidence} outside valid range [0.0, 1.0]",
+                        "confidence": 0.0
+                    }
+
+                # Additional check for NaN (NaN doesn't equal itself)
+                if confidence != confidence:
+                    return {
+                        "verdict": "SKIP",
+                        "reason": "Audit confidence is NaN (not a number)",
+                        "confidence": 0.0
+                    }
+
+            except (ValueError, TypeError) as e:
+                return {
+                    "verdict": "SKIP",
+                    "reason": f"Audit confidence is not a valid number: {str(e)}",
+                    "confidence": 0.0
+                }
+
+            # All validation passed
             return {
                 "verdict": verdict,
                 "reason": reason,
                 "confidence": confidence
             }
 
-        except (json.JSONDecodeError, ValueError, KeyError) as e:
-            # If parsing fails, return conservative result
+        except json.JSONDecodeError as e:
+            # Invalid JSON - auditor failed to provide parseable response
             return {
-                "verdict": "FAIL",
-                "reason": f"Failed to parse audit response: {str(e)}",
+                "verdict": "SKIP",
+                "reason": f"Audit response is not valid JSON: {str(e)}",
+                "confidence": 0.0
+            }
+
+        except Exception as e:
+            # Unexpected parsing error
+            return {
+                "verdict": "SKIP",
+                "reason": f"Unexpected error parsing audit response: {str(e)}",
                 "confidence": 0.0
             }
