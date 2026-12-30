@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">
+  <!-- Pillars & feet -->
+  <rect x="10" y="18" width="12" height="66" fill="#FFFFFF"/>
+  <rect x="6" y="80" width="22" height="8" fill="#FFFFFF"/>
+  <rect x="78" y="18" width="12" height="66" fill="#FFFFFF"/>
+  <rect x="72" y="80" width="22" height="8" fill="#FFFFFF"/>
+  <!-- Overhead beveled gantry beam -->
+  <polygon points="10,12 90,12 94,16 94,20 90,24 10,24 6,20 6,16" fill="#FFFFFF"/>
+  <!-- Goa sunset stripes -->
+  <polygon points="19,14.5 25,14.5 22,21.5 16,21.5" fill="#FFC247"/>
+  <polygon points="30,14.5 36,14.5 33,21.5 27,21.5" fill="#FF6B4A"/>
+  <polygon points="41,14.5 47,14.5 44,21.5 38,21.5" fill="#FFC247"/>
+  <!-- Status LED -->
+  <rect x="76" y="15.5" width="8" height="5" fill="#10B981"/>
+  <!-- Unverified upper packet (split/drifted) -->
+  <rect x="31" y="32" width="20" height="12" fill="#94A3B8"/>
+  <rect x="55" y="32" width="14" height="12" fill="#475569"/>
+  <rect x="65" y="28" width="5" height="4" fill="#FF6B4A"/>
+  <!-- Scanning beam -->
+  <rect x="12" y="49" width="76" height="6" fill="#FFC247"/>
+  <rect x="8" y="46" width="7" height="12" fill="#FF6B4A"/>
+  <rect x="85" y="46" width="7" height="12" fill="#FF6B4A"/>
+  <rect x="24" y="51" width="52" height="2" fill="#FFFFFF"/>
+  <!-- Verified lower packet -->
+  <polygon points="33.5,61 66.5,61 69,63.5 69,72.5 66.5,75 33.5,75 31,72.5 31,63.5" fill="#10B981"/>
+  <rect x="37" y="65.5" width="16" height="2.7" fill="#FFFFFF"/>
+  <rect x="37" y="70" width="16" height="2.2" fill="#059669"/>
+  <polygon points="57,67.2 59.2,69.5 63.8,64.5 65.4,66.1 59.2,72.6 55.4,68.8" fill="#FFFFFF"/>
+  <!-- Base rail -->
+  <rect x="6" y="86" width="88" height="4" fill="#FFC247"/>
+</svg>
