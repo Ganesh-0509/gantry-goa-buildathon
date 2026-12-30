@@ -8,9 +8,10 @@
 
 ## 📌 Project Status
 
-**Development Stage:** Early-stage prototype with working verification foundation
+**Development Stage:** Early-stage prototype with working verification foundation + P0 bug fixes complete
 
-**Event:** Goa Buildathon 2027 - Open Innovation Track - Round 1 Submission
+**Event:** Goa Buildathon 2027 - Open Innovation Track - Round 1 Submission  
+**Team:** Konkan Watch
 
 **Current Implementation:**
 - ✅ Python FastAPI backend with 2-layer verification
@@ -19,16 +20,17 @@
 - ✅ Self-repair loop (1 attempt max)
 - ✅ SQLite execution trace storage
 - ✅ React dashboard (connects to backend)
-- ✅ 16/19 tests passing
+- ✅ **31/34 tests passing** (3 require ANTHROPIC_API_KEY)
+- ✅ **P0 fixes:** Unknown verdict handling, audit trail preservation, frontend UNVERIFIED display
 
 **Proposed Functionality** (for 36-hour hackathon):
 - 📋 Invoice reconciliation with ₹50,000 demo
 - 📋 Independent source comparison
 - 📋 Pre-execution simulation
 - 📋 Controlled release authorization
-- 📋 Idempotent execution protection
+- 📋 Duplicate-write prevention (sandbox goal)
 
-**Repository Note:** This repository contains both the existing verification prototype (originally "AgentGuard") and documentation for the proposed Gantry architecture to be built during the official hackathon period.
+**Repository Note:** This repository contains both the existing verification prototype (originally "AgentGuard") and documentation for the proposed Gantry architecture to be built during the official hackathon period. The P0 bug fixes ensure that failed required audits cannot produce approvals.
 
 ---
 
@@ -95,8 +97,8 @@ An AI agent processes invoices from a trusted source register:
 
 5. **Controls release authorization**
    - Only verified outputs are eligible for release
-   - Failed required audits return UNVERIFIED
-   - Complete audit trail preserved
+   - Failed required audits return UNVERIFIED (never approved)
+   - Complete audit trail preserved (original + repaired outputs)
 
 ---
 
@@ -107,6 +109,7 @@ An AI agent processes invoices from a trusted source register:
 │  React Dashboard (localhost:5173)           │
 │  • Verification flow visualization          │
 │  • Execution history                        │
+│  • UNVERIFIED verdict display (amber)       │
 │  • WebSocket updates (backend ready)        │
 └─────────────────┬───────────────────────────┘
                   │ HTTP
@@ -122,13 +125,17 @@ An AI agent processes invoices from a trusted source register:
 │  1. Worker Agent (email extraction demo)    │
 │  2. Layer 1: Deterministic (90 lines)       │
 │  3. Layer 2: Adversarial Auditor (Claude)   │
+│      - SKIP → UNVERIFIED (no approval)      │
+│      - Unknown verdicts → UNVERIFIED        │
 │  4. Self-Repair (max 1 attempt)             │
+│      - Preserves original outputs           │
 │  5. Database Logging                        │
 └─────────────────┬───────────────────────────┘
                   │
 ┌─────────────────▼───────────────────────────┐
 │  SQLite Database (execution_traces)         │
 │  • Stores full verification history         │
+│  • Original + repaired outputs preserved    │
 │  • Tracks latency, tokens, costs            │
 └─────────────────────────────────────────────┘
 ```
@@ -226,12 +233,7 @@ cd backend
 pytest -v
 ```
 
-**Expected:** 16 passed, 3 skipped (without API key)
-
-### 5. Run Demo
-```bash
-python demo.py
-```
+**Expected:** 31 passed, 3 skipped (without API key), 0 failed
 
 ---
 
@@ -242,15 +244,18 @@ python demo.py
 | **Backend API** | ✅ Implemented | `backend/main.py` (FastAPI app, 3 endpoints) | Email extraction only |
 | **Layer 1 Deterministic** | ✅ Implemented | `backend/verifiers/deterministic.py` (90 lines) | Email-specific checks |
 | **Layer 2 Adversarial** | ✅ Implemented | `backend/verifiers/adversarial.py` (Claude integration) | Requires API key |
-| **Self-Repair Loop** | ✅ Implemented | `backend/repair.py` (RepairOrchestrator, max 1 attempt) | Basic feedback formatting |
+| **Self-Repair Loop** | ✅ Implemented | `backend/repair.py` (RepairOrchestrator, max 1 attempt) | Preserves original outputs |
 | **Execution Trace** | ✅ Implemented | `backend/database.py`, `models.py` (SQLite storage) | No visualization of traces |
 | **Frontend Dashboard** | ✅ Implemented | `frontend/src/` (React + TypeScript + Vite) | Connects to real backend |
-| **Tests** | ✅ 16/19 passing | `backend/test_*.py` (pytest suite) | 3 require ANTHROPIC_API_KEY |
+| **UNVERIFIED Handling** | ✅ **Fixed (P0)** | SKIP/unknown verdicts → UNVERIFIED, never approved | Tested with 16 regression tests |
+| **Audit Trail Preservation** | ✅ **Fixed (P0.2)** | Original + repaired outputs independently stored | - |
+| **Frontend UNVERIFIED Display** | ✅ **Fixed (P0.3)** | Amber warning badge with ⚠ icon | - |
+| **Tests** | ✅ **31/34 passing** | `backend/test_*.py` (pytest suite) | 3 require ANTHROPIC_API_KEY |
 | **Invoice Reconciliation** | 📋 Planned | - | Hackathon deliverable |
 | **Independent Source** | 📋 Planned | - | Hackathon deliverable |
 | **Pre-Execution Simulation** | 📋 Planned | - | Hackathon deliverable |
 | **Controlled Release** | 📋 Planned | - | Hackathon deliverable |
-| **Idempotency Protection** | 📋 Planned | - | Future enhancement |
+| **Duplicate-Write Prevention** | 📋 Planned (sandbox) | - | Hackathon deliverable |
 
 **Legend:**  
 ✅ Implemented and tested | 📋 Planned for hackathon | 🔮 Future roadmap
@@ -270,10 +275,13 @@ python demo.py
 
 **Gantry's proposed differentiation:** Integrating deterministic checks, source reconciliation, semantic auditing, bounded repair, and pre-execution simulation into one workflow with controlled release authorization.
 
+**Key Insight:** Even when the records are correct, executing the action can still be wrong. Gantry validates both correctness AND safety before release.
+
 ---
 
 ## 📸 Concept Demonstration
 
+### Interactive Sandbox
 An interactive HTML sandbox (`Gantry-Sandbox.html`) demonstrates the proposed user experience:
 
 1. Four invoice visualization (source vs. agent output)
@@ -283,16 +291,26 @@ An interactive HTML sandbox (`Gantry-Sandbox.html`) demonstrates the proposed us
 5. Simulated ledger approval
 6. Required audit timeout scenario (zero writes)
 
-**Note:** This is a concept sandbox using synthetic data. It demonstrates the intended workflow but does not execute the complete backend verification logic.
+**Note:** This is a **simulated concept demonstration** using synthetic data and client-side logic. It illustrates the intended workflow but does not execute the complete backend verification logic.
+
+### Walkthrough Video
+30-second concept walkthrough: [Gantry-Walkthrough.mp4](https://drive.google.com/file/d/1on8XsoZSSLbhq9QN3MfeFLhOFdsbrQhu/view?usp=sharing)
+
+**Note:** This is a **simulated demonstration** of the proposed Gantry workflow, not a recording of the implemented email extraction prototype.
 
 ---
 
 ## 📚 Documentation
 
-- **[README-IMPLEMENTATION.md](README-IMPLEMENTATION.md)** - Technical details of current implementation
 - **[QUICKSTART.md](QUICKSTART.md)** - Setup instructions
-- **[docs/SCREENSHOT_GUIDE.md](docs/SCREENSHOT_GUIDE.md)** - Presentation materials
+- **[TROUBLESHOOTING.md](TROUBLESHOOTING.md)** - Common issues and solutions
+- **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** - Technical architecture
+- **[docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)** - Current implementation details
+- **[docs/LIMITATIONS.md](docs/LIMITATIONS.md)** - Known limitations and constraints
+- **[docs/SCREENSHOT_GUIDE.md](docs/SCREENSHOT_GUIDE.md)** - Presentation materials guide
 - **[GANTRY_CONTEXT.md](GANTRY_CONTEXT.md)** - Proposed complete architecture (not current implementation)
+- **[P0_FIX_REPORT.md](P0_FIX_REPORT.md)** - P0 bug fix completion report
+- **[CLEANUP_MANIFEST.md](CLEANUP_MANIFEST.md)** - Repository cleanup details
 
 ---
 
@@ -303,7 +321,7 @@ An interactive HTML sandbox (`Gantry-Sandbox.html`) demonstrates the proposed us
 - **Verification:** Anthropic Claude Haiku 3.5 (Layer 2)
 - **Database:** SQLite (dev)
 - **Frontend:** React 18, TypeScript, Vite 5
-- **Testing:** pytest (19 tests total)
+- **Testing:** pytest (34 tests total, 31 passing)
 
 **Proposed Additions:**
 - PostgreSQL (production database)
@@ -330,7 +348,7 @@ An interactive HTML sandbox (`Gantry-Sandbox.html`) demonstrates the proposed us
 - C: Rules + semantic AI + one repair
 
 **Metrics:**
-- Incorrect outputs initially approved
+- Incorrect outputs initially approved (target: 0 with P0 fixes)
 - Incorrect outputs ultimately released
 - Valid outputs unnecessarily held
 - Confirmed discrepancies detected
@@ -344,7 +362,7 @@ An interactive HTML sandbox (`Gantry-Sandbox.html`) demonstrates the proposed us
 
 ## 🏆 36-Hour Hackathon Implementation Plan
 
-### Team
+### Team: Konkan Watch
 
 **Ganesh Kumar T** - Team Lead & Primary Developer  
 **Niha Fathima** - AI Verification  
@@ -368,11 +386,13 @@ An interactive HTML sandbox (`Gantry-Sandbox.html`) demonstrates the proposed us
 - Repair loop enhancements
 - Controlled release logic
 - End-to-end workflow
+- Duplicate-write prevention
 
 **Hours 26-36: Polish**
 - Integration testing
 - Dashboard enhancements
 - Live demonstration prep
+- Evidence capture
 
 **Core Deliverables:**
 - ✅ One successful invoice repair and controlled sandbox write
@@ -392,30 +412,34 @@ An interactive HTML sandbox (`Gantry-Sandbox.html`) demonstrates the proposed us
 
 3. **LLM latency and cost** - Layer 2 verification adds 2-5 seconds and ~$0.003 per check.
 
-4. **API availability** - Required audits that cannot complete (timeout, missing credentials) now correctly return UNVERIFIED (fixed in this release).
+4. **API availability** - Required audits that cannot complete (timeout, missing credentials) correctly return UNVERIFIED and prevent approval (fixed in P0 release).
 
 5. **Incomplete integration** - Current implementation demonstrates email extraction. Invoice reconciliation and controlled release are planned for the hackathon.
 
-6. **Destination-specific enforcement** - Workers with unrestricted direct database access can bypass middleware protection.
+6. **Destination-specific enforcement** - Workers with unrestricted direct database access can bypass middleware protection. The host must control write permissions.
 
 7. **Test coverage** - 3 tests require ANTHROPIC_API_KEY and are skipped in offline environments.
+
+8. **Exactly-once semantics** - Duplicate-write prevention (Section 6) is a sandbox goal, not a universal guarantee outside the controlled demo environment.
 
 ---
 
 ## 🚀 Roadmap
 
-**Existing Foundation:**
-- Python backend with FastAPI
-- 2-layer verification architecture
-- Self-repair orchestration
-- Execution trace storage
-- React dashboard
+**Existing Foundation (Pre-Event):**
+- Python backend with FastAPI ✅
+- 2-layer verification architecture ✅
+- Self-repair orchestration ✅
+- Execution trace storage ✅
+- React dashboard ✅
+- **P0 bug fixes complete** ✅
 
 **Hackathon Prototype (36 hours):**
 - Invoice reconciliation
 - Independent source loading
 - Pre-execution simulation
 - Controlled release
+- Duplicate-write prevention (sandbox)
 - Complete ₹50,000 demo
 
 **Future Enhancements:**
@@ -435,7 +459,7 @@ An interactive HTML sandbox (`Gantry-Sandbox.html`) demonstrates the proposed us
 **Track:** Open Innovation  
 **Stage:** Round 1 - Idea Submission
 
-**Team:**
+**Team: Konkan Watch**
 - Ganesh Kumar T (Team Lead & Primary Developer)
 - Niha Fathima (AI Verification)
 - Madhwaraj S (Backend Engineering)
