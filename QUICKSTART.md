@@ -51,7 +51,7 @@ npm install
 ### 3. Run System Test
 ```bash
 cd ..
-python test-system.py
+cd backend && pytest -v
 ```
 
 This will:
@@ -111,7 +111,7 @@ Invoke-WebRequest -Uri http://localhost:8000/execute -Method POST -Body $body -C
 
 ### Via Python Script
 ```bash
-python test-system.py
+cd backend && pytest -v
 ```
 
 ## Troubleshooting

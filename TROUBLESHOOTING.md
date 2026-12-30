@@ -302,7 +302,7 @@ ANTHROPIC_API_KEY=sk-ant-...
 
 ---
 
-### Issue: test-system.py fails
+### Issue: pytest fails
 
 **Symptoms:**
 ```
@@ -321,7 +321,7 @@ python -m uvicorn main:app --reload
 
 **Terminal 2:**
 ```bash
-python test-system.py
+cd backend && pytest -v
 ```
 
 ---
@@ -618,7 +618,7 @@ npm run dev -- --debug
 
 ```bash
 # Check everything
-python test-system.py
+cd backend && pytest -v
 
 # Check backend only
 cd backend && pytest -v
@@ -693,7 +693,7 @@ sqlite3 agentguard.db "SELECT COUNT(*) FROM execution_traces;"  # Works?
 cd backend
 pytest -v  # 16/19 passing?
 cd ..
-python test-system.py  # All pass?
+cd backend && pytest -v  # All pass?
 ```
 
 ---
