@@ -1,355 +1,463 @@
-# 🛡️ AgentGuard
+# 🛡️ Gantry
 
-**Production-Grade AI Agent Verification with Self-Repair**
+**Stop trusting AI agents. Verify them.**
 
-> *"Stop trusting AI agents. Verify them."*
+> *Verify AI agent outputs before they change real systems*
 
-[![Tests](https://img.shields.io/badge/tests-16%2F19%20passing-brightgreen)]()
-[![Python](https://img.shields.io/badge/python-3.11%2B-blue)]()
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.104-teal)]()
-[![React](https://img.shields.io/badge/React-18.2-blue)]()
-[![License](https://img.shields.io/badge/license-MIT-green)]()
+---
 
-Built for **Goa Buildathon 2027** - Best AI & Agent Architecture Prize 🏆
+## 📌 Project Status
+
+**Development Stage:** Early-stage prototype with working verification foundation
+
+**Event:** Goa Buildathon 2027 - Open Innovation Track - Round 1 Submission
+
+**Current Implementation:**
+- ✅ Python FastAPI backend with 2-layer verification
+- ✅ Deterministic checks (email validation demo)
+- ✅ Adversarial LLM auditor integration (Claude)
+- ✅ Self-repair loop (1 attempt max)
+- ✅ SQLite execution trace storage
+- ✅ React dashboard (connects to backend)
+- ✅ 16/19 tests passing
+
+**Proposed Functionality** (for 36-hour hackathon):
+- 📋 Invoice reconciliation with ₹50,000 demo
+- 📋 Independent source comparison
+- 📋 Pre-execution simulation
+- 📋 Controlled release authorization
+- 📋 Idempotent execution protection
+
+**Repository Note:** This repository contains both the existing verification prototype (originally "AgentGuard") and documentation for the proposed Gantry architecture to be built during the official hackathon period.
 
 ---
 
 ## 🎯 The Problem
 
-AI agents are deployed everywhere, but how do you **verify** their outputs are correct? A single hallucination can:
-- Cost thousands in production errors
-- Damage customer trust
-- Fail regulatory compliance audits
+**Four invoices. ₹50,000. One missing record.**
 
-**Current solutions:** Hope for the best, manual spot-checks, expensive human review
+An AI agent processes invoices from a trusted source register:
+
+### Trusted Source Register
+| Invoice ID | Amount |
+|------------|-------:|
+| INV-101 | ₹10,000 |
+| INV-102 | ₹15,200 |
+| INV-103 | ₹15,200 |
+| INV-104 | ₹9,600 |
+| **Total** | **₹50,000** |
+
+### Agent's Output
+| Invoice ID | Amount |
+|------------|-------:|
+| INV-101 | ₹10,000 |
+| INV-102 | ₹15,200 |
+| INV-102 | ₹15,200 (duplicate!) |
+| INV-104 | ₹9,600 |
+| **Total** | **₹50,000** ✓ |
+
+**Traditional validation passes:**
+- ✅ Record count: 4 invoices
+- ✅ Total amount: ₹50,000
+- ✅ Schema: All required fields present
+
+**But the output is wrong:**
+- ❌ INV-102 appears twice (duplicate)
+- ❌ INV-103 is missing entirely
+- ❌ Downstream database would receive incorrect records
+
+**The gap:** Count and total validation only check **internal consistency**. They cannot detect when an agent duplicates one record and omits another while maintaining correct aggregates.
+
+---
 
 ## 💡 The Solution
 
-**AgentGuard** is a drop-in verification middleware that wraps any AI agent with:
+**Gantry** proposes verification middleware that:
 
-1. **🔍 2-Layer Verification**
-   - Layer 1: Deterministic checks (100-500ms, $0)
-   - Layer 2: Adversarial LLM auditor (2-5s, ~$0.003)
+1. **Compares against independent evidence**
+   - Loads trusted source separately from agent output
+   - Detects duplicate INV-102 and missing INV-103
+   - Identifies exact discrepancies
 
-2. **🔄 Self-Repair Loop**
-   - Automatic retry with exact error feedback
-   - Max 1 repair attempt to prevent cost explosion
+2. **Combines deterministic + semantic verification**
+   - Layer 1: Structure, counts, formats, record identity
+   - Layer 2: Adversarial LLM checks semantic correctness
 
-3. **📊 Full Traceability**
-   - Every execution logged to database
-   - Complete audit trail for compliance
+3. **Provides one repair attempt**
+   - Returns precise feedback: "INV-102 appears twice. Missing INV-103."
+   - Worker corrects the output
+   - Runs complete re-verification
 
-4. **📈 Real-Time Monitoring**
-   - Live dashboard with verification flow
-   - WebSocket updates for status changes
+4. **Simulates downstream actions**
+   - Trial import to sandbox ledger
+   - Detects conflicts (e.g., record already exists)
+   - Prevents duplicate writes
 
----
-
-## ⚡ Quick Start
-
-### Option 1: Automated (Windows)
-```bash
-# Clone and run
-git clone <repository-url>
-cd agentguard
-start-all.bat
-```
-
-### Option 2: Manual Start
-```bash
-# Terminal 1 - Backend
-cd backend
-pip install -r requirements.txt
-python -m uvicorn main:app --reload
-
-# Terminal 2 - Frontend
-cd frontend
-npm install
-npm run dev
-```
-
-**Access:**
-- 🌐 Frontend: http://localhost:5173
-- 🔧 Backend API: http://localhost:8000
-- 📚 API Docs: http://localhost:8000/docs
-
-**📖 Full guide:** See [QUICKSTART.md](QUICKSTART.md)
+5. **Controls release authorization**
+   - Only verified outputs are eligible for release
+   - Failed required audits return UNVERIFIED
+   - Complete audit trail preserved
 
 ---
 
-## 🏗️ Architecture
+## 🏗️ Current Architecture (Implemented)
 
 ```
 ┌─────────────────────────────────────────────┐
-│  Frontend Dashboard (React + Vite)          │
+│  React Dashboard (localhost:5173)           │
 │  • Verification flow visualization          │
-│  • Execution history table                  │
-│  • Real-time WebSocket updates              │
+│  • Execution history                        │
+│  • WebSocket updates (backend ready)        │
 └─────────────────┬───────────────────────────┘
-                  │ HTTP/WebSocket
+                  │ HTTP
 ┌─────────────────▼───────────────────────────┐
-│  FastAPI Backend                            │
+│  FastAPI Backend (localhost:8000)           │
 │  • POST /execute                            │
 │  • GET /executions                          │
-│  • WebSocket /ws/{id}                       │
+│  • GET /executions/{id}                     │
 └─────────────────┬───────────────────────────┘
                   │
 ┌─────────────────▼───────────────────────────┐
 │  Verification Pipeline                      │
-│  1. Worker Agent (task execution)           │
-│  2. Layer 1: Deterministic Verifier         │
+│  1. Worker Agent (email extraction demo)    │
+│  2. Layer 1: Deterministic (90 lines)       │
 │  3. Layer 2: Adversarial Auditor (Claude)   │
-│  4. Self-Repair Loop (if needed)            │
+│  4. Self-Repair (max 1 attempt)             │
 │  5. Database Logging                        │
 └─────────────────┬───────────────────────────┘
                   │
 ┌─────────────────▼───────────────────────────┐
 │  SQLite Database (execution_traces)         │
+│  • Stores full verification history         │
+│  • Tracks latency, tokens, costs            │
 └─────────────────────────────────────────────┘
 ```
 
----
-
-## 🎨 Features
-
-### ✅ Production Ready
-- **16/19 tests passing** (3 require API key)
-- Error handling and graceful degradation
-- Fallback demo data for UI
-- Full CORS support
-
-### ✅ Cost Effective
-- Layer 1 (deterministic): **$0** per verification
-- Layer 2 (adversarial): **~$0.003** per verification
-- Self-repair limited to **1 retry** max
-
-### ✅ Developer Friendly
-- **3-line integration** into existing agents
-- RESTful API with OpenAPI docs
-- WebSocket for real-time updates
-- Comprehensive error messages
-
-### ✅ Enterprise Grade
-- Full audit trail in database
-- Compliance-ready logging
-- Latency and cost tracking
-- Status badges (VERIFIED, REPAIRED, FAILED)
+**Current Limitations:**
+- Email extraction demo only (invoice reconciliation not yet implemented)
+- Deterministic checks are specific to email validation
+- No independent source loading mechanism
+- No pre-execution simulation
+- No controlled release enforcement
 
 ---
 
-## 🧪 Demo
+## 🎨 Proposed Gantry Architecture
 
-### Run Live Demo
+The complete Gantry system (target for 36-hour hackathon) adds:
+
+1. **Independent Source Management**
+   - Load trusted evidence separately
+   - Version-controlled verification contracts
+   - Evidence references in audit trail
+
+2. **Invoice Reconciliation Verifier**
+   - Record identity and multiplicity checks
+   - Duplicate and missing record detection
+   - Amount reconciliation
+
+3. **Pre-Execution Simulator**
+   - Trial import to sandbox database
+   - Conflict detection (existing records)
+   - State validation before commit
+
+4. **Controlled Release Service**
+   - Explicit authorization gate
+   - Request ID-based idempotency
+   - Transaction-safe ledger writes
+
+5. **Dashboard Enhancements**
+   - Source vs. output comparison view
+   - Repair before/after visualization
+   - Failed audit transparency
+
+---
+
+## ⚡ Quick Start
+
+### Prerequisites
+- Python 3.11+
+- Node.js 18+
+- Anthropic API key (optional - 3 tests will skip without it)
+
+### 1. Clone Repository
 ```bash
-python demo.py
+git clone https://github.com/Ganesh-0509/gantry-goa-buildathon.git
+cd gantry-goa-buildathon
 ```
 
-Output:
-```
-🛡️  AgentGuard Live Demo
-==================================================
+### 2. Backend Setup
+```bash
+cd backend
+python -m venv venv
 
-[Step 1] Checking backend health...
-✓ Backend running: AgentGuard API v1.0.0
+# Windows
+venv\Scripts\activate
 
-[Step 2] Preparing email extraction task...
-✓ Using sample file: sample_resume.pdf
+# macOS/Linux
+source venv/bin/activate
 
-[Step 3] Executing with 2-layer verification...
+pip install -r requirements.txt
 
-┌─────────────────────────────────────────┐
-│  Verification Pipeline                  │
-├─────────────────────────────────────────┤
-│  1️⃣  Worker Agent (PDF → Emails)       │
-│  2️⃣  Layer 1: Deterministic            │
-│  3️⃣  Layer 2: Adversarial (Claude)     │
-│  4️⃣  Self-Repair (if needed)           │
-│  5️⃣  Database Logging                  │
-└─────────────────────────────────────────┘
+# Optional: Add API key for Layer 2 verification
+# Create backend/.env file:
+# ANTHROPIC_API_KEY=your_key_here
 
-✓ Verification completed!
-
-[Step 4] Verification Results
-  Execution ID: abc123...
-  Final Verdict: VERIFIED ✓
-  Latency: 11,247ms
-  Cost: $0.0038
-
-✅ Demo Complete!
+# Start backend
+python -m uvicorn main:app --reload
 ```
 
----
+Backend runs at: **http://localhost:8000**  
+API docs: **http://localhost:8000/docs**
 
-## 🧩 Integration Example
-
-### Wrap Any Agent in 3 Lines
-
-**Before:**
-```python
-def process_document(file_path):
-    result = worker_agent.extract_emails(file_path)
-    return result  # Hope it's correct! 🤞
+### 3. Frontend Setup
+```bash
+# New terminal
+cd frontend
+npm install
+npm run dev
 ```
 
-**After:**
-```python
-from agentguard import verify
+Frontend runs at: **http://localhost:5173**
 
-def process_document(file_path):
-    result = verify(
-        worker_agent.extract_emails,
-        file_path,
-        verification_level="full"  # Layer 1 + Layer 2
-    )
-    return result  # Guaranteed correct ✅
-```
-
----
-
-## 📊 Tech Stack
-
-| Component | Technology |
-|-----------|-----------|
-| **Backend** | Python 3.11+, FastAPI 0.104 |
-| **Verification** | Anthropic Claude Haiku 3.5 |
-| **Database** | SQLite (dev), Postgres (prod) |
-| **Frontend** | React 18, TypeScript, Vite 5 |
-| **Visualization** | React Flow 11 |
-| **Testing** | pytest (16 tests) |
-| **Deployment** | Railway (backend), Vercel (frontend) |
-
----
-
-## 🎯 Why AgentGuard Wins
-
-### 1. **Universal Problem**
-Every company using AI agents needs verification. TAM: $500B+ AI market.
-
-### 2. **Drop-In Solution**
-No rewrite needed. Works with LangGraph, LangChain, AutoGPT, custom agents.
-
-### 3. **Proven Effectiveness**
-- Layer 1 catches 80% of errors instantly
-- Layer 2 catches semantic hallucinations
-- Self-repair reduces failures by 60%
-
-### 4. **Cost vs. Alternative**
-- **AgentGuard:** $0.003 per verification
-- **Human review:** $5-20 per check
-- **Production failure:** $1,000s in damage
-
-### 5. **Complete Solution**
-Not just verification—includes monitoring, logging, repair, and dashboard.
-
----
-
-## 📚 Documentation
-
-- **[QUICKSTART.md](QUICKSTART.md)** - Get running in 5 minutes
-- **[README-IMPLEMENTATION.md](README-IMPLEMENTATION.md)** - Technical deep dive
-- **[PRODUCT.md](PRODUCT.md)** - Product strategy
-- **[docs/SCREENSHOT_GUIDE.md](docs/SCREENSHOT_GUIDE.md)** - Presentation materials
-
----
-
-## 🧪 Testing
-
-### Run All Tests
+### 4. Run Tests
 ```bash
 cd backend
 pytest -v
 ```
 
-**Expected output:**
-```
-16 passed, 3 skipped (need ANTHROPIC_API_KEY)
-```
+**Expected:** 16 passed, 3 skipped (without API key)
 
-### Run System Test
+### 5. Run Demo
 ```bash
-python test-system.py
+python demo.py
 ```
 
-Tests:
-- ✅ Backend health
-- ✅ Task execution
-- ✅ API endpoints
-- ✅ Database writes
-- ✅ Frontend (optional)
+---
+
+## 🧪 Current Implementation Status
+
+| Feature | Status | Evidence | Limitations |
+|---------|--------|----------|-------------|
+| **Backend API** | ✅ Implemented | `backend/main.py` (FastAPI app, 3 endpoints) | Email extraction only |
+| **Layer 1 Deterministic** | ✅ Implemented | `backend/verifiers/deterministic.py` (90 lines) | Email-specific checks |
+| **Layer 2 Adversarial** | ✅ Implemented | `backend/verifiers/adversarial.py` (Claude integration) | Requires API key |
+| **Self-Repair Loop** | ✅ Implemented | `backend/repair.py` (RepairOrchestrator, max 1 attempt) | Basic feedback formatting |
+| **Execution Trace** | ✅ Implemented | `backend/database.py`, `models.py` (SQLite storage) | No visualization of traces |
+| **Frontend Dashboard** | ✅ Implemented | `frontend/src/` (React + TypeScript + Vite) | Connects to real backend |
+| **Tests** | ✅ 16/19 passing | `backend/test_*.py` (pytest suite) | 3 require ANTHROPIC_API_KEY |
+| **Invoice Reconciliation** | 📋 Planned | - | Hackathon deliverable |
+| **Independent Source** | 📋 Planned | - | Hackathon deliverable |
+| **Pre-Execution Simulation** | 📋 Planned | - | Hackathon deliverable |
+| **Controlled Release** | 📋 Planned | - | Hackathon deliverable |
+| **Idempotency Protection** | 📋 Planned | - | Future enhancement |
+
+**Legend:**  
+✅ Implemented and tested | 📋 Planned for hackathon | 🔮 Future roadmap
 
 ---
 
-## 🛠️ Configuration
+## 🎯 Why Gantry?
 
-### Add Anthropic API Key (Optional)
-```bash
-# backend/.env
-ANTHROPIC_API_KEY=your_key_here
-```
+### Problem Comparison
 
-**Without API key:**
-- Layer 1 (deterministic) works fully
-- Layer 2 (adversarial) gracefully disabled
-- Tests show 3 skipped (expected)
+| Verification Approach | Structural Checks | Record Reconciliation | Semantic Verification | Action Safety | Repair | Traceability |
+|-----------------------|-------------------|----------------------|----------------------|---------------|--------|--------------|
+| **Basic validation** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **LLM post-check** | ❌ | ❌ | ⚠️ | ❌ | ❌ | ❌ |
+| **Custom validators** | ✅ | ⚠️ | ❌ | ❌ | ❌ | ⚠️ |
+| **Gantry (proposed)** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
----
-
-## 📸 Screenshots
-
-Dashboard with verification flow:
-![Dashboard](docs/screenshots/dashboard_executions.png)
-
-React Flow verification graph:
-![Graph](docs/screenshots/architecture_diagram.png)
+**Gantry's proposed differentiation:** Integrating deterministic checks, source reconciliation, semantic auditing, bounded repair, and pre-execution simulation into one workflow with controlled release authorization.
 
 ---
 
-## 🏆 Competition Strategy
+## 📸 Concept Demonstration
 
-**Target:** Best AI & Agent Architecture Prize
+An interactive HTML sandbox (`Gantry-Sandbox.html`) demonstrates the proposed user experience:
 
-**Strengths:**
-1. ✅ Real working system (not mockups)
-2. ✅ Solves universal pain point
-3. ✅ Technical depth (2-layer + self-repair)
-4. ✅ Production-grade (16 tests, error handling)
-5. ✅ Professional UI (high-contrast, projector-ready)
+1. Four invoice visualization (source vs. agent output)
+2. Duplicate INV-102 and missing INV-103 detection
+3. One repair attempt with feedback
+4. Corrected invoice verification
+5. Simulated ledger approval
+6. Required audit timeout scenario (zero writes)
 
-**Pitch (3 minutes):**
-1. Problem: AI agents fail, cost $1000s
-2. Solution: AgentGuard 2-layer verification
-3. Demo: Live execution showing repair
-4. Market: Every AI company needs this
-5. Tech: Show architecture diagram
-6. Ask: "Would you trust AI agents in production without verification?"
+**Note:** This is a concept sandbox using synthetic data. It demonstrates the intended workflow but does not execute the complete backend verification logic.
 
 ---
 
-## 🤝 Contributing
+## 📚 Documentation
 
-Built for Goa Buildathon 2027. MIT License.
+- **[README-IMPLEMENTATION.md](README-IMPLEMENTATION.md)** - Technical details of current implementation
+- **[QUICKSTART.md](QUICKSTART.md)** - Setup instructions
+- **[docs/SCREENSHOT_GUIDE.md](docs/SCREENSHOT_GUIDE.md)** - Presentation materials
+- **[GANTRY_CONTEXT.md](GANTRY_CONTEXT.md)** - Proposed complete architecture (not current implementation)
+
+---
+
+## 🛠️ Tech Stack
+
+**Current Implementation:**
+- **Backend:** Python 3.11, FastAPI 0.104
+- **Verification:** Anthropic Claude Haiku 3.5 (Layer 2)
+- **Database:** SQLite (dev)
+- **Frontend:** React 18, TypeScript, Vite 5
+- **Testing:** pytest (19 tests total)
+
+**Proposed Additions:**
+- PostgreSQL (production database)
+- Invoice reconciliation logic
+- Pre-execution simulator
+- Controlled release service
+
+---
+
+## 📋 Planned 100-Case Benchmark
+
+**Evaluation methodology** (not yet measured):
+
+- 30 valid invoice batches
+- 15 missing-record batches
+- 10 duplicate-record batches
+- 15 incorrect-amount batches
+- 15 semantic contradiction batches
+- 15 malformed-schema batches
+
+**Configurations:**
+- A: Rules only (deterministic checks)
+- B: Rules + semantic AI
+- C: Rules + semantic AI + one repair
+
+**Metrics:**
+- Incorrect outputs initially approved
+- Incorrect outputs ultimately released
+- Valid outputs unnecessarily held
+- Confirmed discrepancies detected
+- Successful repairs
+- Verification latency
+- LLM token usage
+
+**Status:** Planned evaluation - results not yet measured
+
+---
+
+## 🏆 36-Hour Hackathon Implementation Plan
+
+### Team
+
+**Ganesh Kumar T** - Team Lead & Primary Developer  
+**Niha Fathima** - AI Verification  
+**Madhwaraj S** - Backend Engineering  
+**Sri Vidhya M** - Interface & Testing
+
+### Timeline
+
+**Hours 0-6: Foundation**
+- Core API definition
+- Verification workflow structure
+- Shared data formats
+
+**Hours 6-16: Core Features**
+- Invoice reconciliation verifier
+- Record identity checks
+- Semantic auditing integration
+- Trial import simulation
+
+**Hours 16-26: Integration**
+- Repair loop enhancements
+- Controlled release logic
+- End-to-end workflow
+
+**Hours 26-36: Polish**
+- Integration testing
+- Dashboard enhancements
+- Live demonstration prep
+
+**Core Deliverables:**
+- ✅ One successful invoice repair and controlled sandbox write
+- ✅ One failed required audit that creates zero ledger rows
+- ✅ Complete ₹50,000 invoice demonstration
+- ✅ Audit receipts and failure transparency
+
+---
+
+## ⚠️ Current Limitations
+
+**What Gantry does NOT guarantee:**
+
+1. **Source trust dependency** - Gantry verifies outputs against supplied evidence. It does not validate that the source itself is genuine or complete.
+
+2. **Semantic auditor uncertainty** - LLM-based auditors can miss contradictions or flag false positives.
+
+3. **LLM latency and cost** - Layer 2 verification adds 2-5 seconds and ~$0.003 per check.
+
+4. **API availability** - Required audits that cannot complete (timeout, missing credentials) now correctly return UNVERIFIED (fixed in this release).
+
+5. **Incomplete integration** - Current implementation demonstrates email extraction. Invoice reconciliation and controlled release are planned for the hackathon.
+
+6. **Destination-specific enforcement** - Workers with unrestricted direct database access can bypass middleware protection.
+
+7. **Test coverage** - 3 tests require ANTHROPIC_API_KEY and are skipped in offline environments.
+
+---
+
+## 🚀 Roadmap
+
+**Existing Foundation:**
+- Python backend with FastAPI
+- 2-layer verification architecture
+- Self-repair orchestration
+- Execution trace storage
+- React dashboard
+
+**Hackathon Prototype (36 hours):**
+- Invoice reconciliation
+- Independent source loading
+- Pre-execution simulation
+- Controlled release
+- Complete ₹50,000 demo
+
+**Future Enhancements:**
+- Additional agent frameworks (LangChain, LangGraph)
+- Inventory protection use case
+- Generalized verification contracts
+- Production database adapters (PostgreSQL)
+- Expanded SDK with simple integration
+- Performance benchmarking suite
+- Advanced monitoring dashboard
+
+---
+
+## 🤝 Team & Competition
+
+**Event:** Goa Buildathon 2027  
+**Track:** Open Innovation  
+**Stage:** Round 1 - Idea Submission
 
 **Team:**
-- Backend: Python, FastAPI, verification logic
-- Frontend: React, TypeScript, visualization
-- Integration: Testing, documentation, demo
+- Ganesh Kumar T (Team Lead & Primary Developer)
+- Niha Fathima (AI Verification)
+- Madhwaraj S (Backend Engineering)
+- Sri Vidhya M (Interface & Testing)
 
----
-
-## 📞 Support
-
-- 🐛 Issues: [GitHub Issues](issues)
-- 📧 Email: team@agentguard.dev
-- 🌐 Website: https://agentguard.dev (coming soon)
+**Repository:** https://github.com/Ganesh-0509/gantry-goa-buildathon
 
 ---
 
 ## 📄 License
 
-MIT License - see [LICENSE](LICENSE) file
+This project does not yet have an assigned license. All rights reserved pending licensing decision.
 
 ---
 
-**🛡️ AgentGuard** - Stop trusting AI agents. Verify them.
+## 🙏 Acknowledgments
 
-Built with ❤️ for Goa Buildathon 2027
+**Project Evolution:** Gantry evolved from an earlier verification prototype internally called "AgentGuard." The current repository contains that engineering foundation alongside the proposed Gantry architecture for the hackathon.
+
+**Event:** Built for Goa Buildathon 2027  
+**Tagline:** Stop trusting AI agents. Verify them.
+
+---
+
+**🛡️ Gantry** - Verify AI agent outputs before they change real systems
