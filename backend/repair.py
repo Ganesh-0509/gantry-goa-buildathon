@@ -1,4 +1,4 @@
-"""Self-repair orchestration for AgentGuard.
+"""Self-repair orchestration for Gantry.
 
 Orchestrates the full verification flow:
 Worker → Layer 1 → Layer 2 → Self-Repair (if needed) → Re-verify
@@ -99,9 +99,10 @@ class RepairOrchestrator:
         if layer2_result.verdict == "FAIL":
             return self._handle_repair(task_input, trace, worker_output, "layer2", execution_start)
 
-        # If Layer 2 skipped (API error), still pass if Layer 1 passed
+        # If Layer 2 skipped (API error), mark as UNVERIFIED - cannot approve without required audit
         if layer2_result.verdict == "SKIP":
-            trace.final_verdict = "VERIFIED"
+            trace.final_verdict = "UNVERIFIED"
+            trace.adversarial_reason = "Required semantic audit could not complete (API unavailable or error)"
             trace.total_latency_ms = int((time.time() - execution_start) * 1000)
             trace.total_cost_usd = layer2_result.cost_usd or 0.0
             return trace
