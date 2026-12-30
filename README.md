@@ -309,6 +309,13 @@ An interactive HTML sandbox (`Gantry-Sandbox.html`) demonstrates the proposed us
 - **[docs/LIMITATIONS.md](docs/LIMITATIONS.md)** - Known limitations and constraints
 - **[docs/SCREENSHOT_GUIDE.md](docs/SCREENSHOT_GUIDE.md)** - Presentation materials guide
 - **[GANTRY_CONTEXT.md](GANTRY_CONTEXT.md)** - Proposed complete architecture (not current implementation)
+
+**Engineering Reports (Internal):**
+- **[docs/internal/QUALITY_REVIEW.md](docs/internal/QUALITY_REVIEW.md)** - Independent quality assessment
+- **[docs/internal/SPRINT_IMPLEMENTATION_SPECS.md](docs/internal/SPRINT_IMPLEMENTATION_SPECS.md)** - Sections 5-8 implementation guide
+- **[docs/internal/FINAL_DELIVERY_REPORT.md](docs/internal/FINAL_DELIVERY_REPORT.md)** - Sections 2-4 completion report
+
+**Maintenance Documentation:**
 - **[P0_FIX_REPORT.md](P0_FIX_REPORT.md)** - P0 bug fix completion report
 - **[CLEANUP_MANIFEST.md](CLEANUP_MANIFEST.md)** - Repository cleanup details
 
