@@ -1,9 +1,8 @@
-import { useState } from 'react'
 import { ExecutionGraph } from './components/ExecutionGraph'
 import { ExecutionList } from './components/ExecutionList'
 
 export default function App() {
-  const [selectedExecution, setSelectedExecution] = useState<string | null>('demo-execution-1')
+  const selectedExecution = 'demo-execution-1'  // TODO: Wire up selection when clicking execution rows
 
   return (
     <div className="dashboard-layout">

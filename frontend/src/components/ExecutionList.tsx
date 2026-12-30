@@ -20,41 +20,37 @@ function formatVerdict(verdict: string): string {
 export function ExecutionList() {
   const [executions, setExecutions] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
+  const loadExecutions = () => {
+    setLoading(true)
+    setError(null)
     getExecutions()
       .then(setExecutions)
-      .catch(() => {
-        // Fallback demo data for screenshot
-        setExecutions([
-          {
-            id: '1',
-            task_type: 'email_extraction',
-            final_verdict: 'REPAIRED_VERIFIED',
-            total_latency_ms: 11247,
-            total_cost_usd: 0.0038
-          },
-          {
-            id: '2',
-            task_type: 'payment_reconciliation',
-            final_verdict: 'VERIFIED',
-            total_latency_ms: 8356,
-            total_cost_usd: 0.0025
-          },
-          {
-            id: '3',
-            task_type: 'api_validation',
-            final_verdict: 'FAILED',
-            total_latency_ms: 3421,
-            total_cost_usd: 0.0012
-          }
-        ] as any)
+      .catch((err) => {
+        setError(err.message || 'Backend unavailable')
+        setExecutions([])
       })
       .finally(() => setLoading(false))
+  }
+
+  useEffect(() => {
+    loadExecutions()
   }, [])
 
   if (loading) {
     return <div className="loading">Loading executions...</div>
+  }
+
+  if (error) {
+    return (
+      <div className="error">
+        <p>⚠️ {error}</p>
+        <button onClick={loadExecutions} style={{ marginTop: '1rem', padding: '0.5rem 1rem' }}>
+          Retry
+        </button>
+      </div>
+    )
   }
 
   if (executions.length === 0) {
