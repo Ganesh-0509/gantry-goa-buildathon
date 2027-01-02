@@ -15,20 +15,22 @@
 
 **Current Implementation:**
 - ✅ Python FastAPI backend with 2-layer verification
-- ✅ Deterministic checks (email validation demo)
+- ✅ Deterministic checks (email + invoice validation)
 - ✅ Adversarial LLM auditor integration (Claude)
 - ✅ Self-repair loop (1 attempt max)
 - ✅ SQLite execution trace storage
 - ✅ React dashboard (connects to backend)
-- ✅ **31/34 tests passing** (3 require ANTHROPIC_API_KEY)
+- ✅ **77/80 tests passing** (3 require ANTHROPIC_API_KEY)
 - ✅ **P0 fixes:** Unknown verdict handling, audit trail preservation, frontend UNVERIFIED display
+- ✅ **Invoice sandbox:** ₹50,000 demo with duplicate detection
+- ✅ **Sandbox ledger:** Pre-execution simulation and conflict detection
+- ✅ **Release service:** Controlled authorization with idempotency
+- ✅ **Duplicate prevention:** Zero writes on conflict detected
 
-**Proposed Functionality** (for 36-hour hackathon):
-- 📋 Invoice reconciliation with ₹50,000 demo
-- 📋 Independent source comparison
-- 📋 Pre-execution simulation
-- 📋 Controlled release authorization
-- 📋 Duplicate-write prevention (sandbox goal)
+**Remaining Work:**
+- 📋 Benchmark suite (100 synthetic cases)
+- 📋 Frontend invoice editor UI
+- 📋 Complete documentation updates
 
 **Repository Note:** This repository contains both the existing verification prototype (originally "AgentGuard") and documentation for the proposed Gantry architecture to be built during the official hackathon period. The P0 bug fixes ensure that failed required audits cannot produce approvals.
 
